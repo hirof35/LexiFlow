@@ -1,0 +1,2071 @@
+<!DOCTYPE html>
+<html lang="ja" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LexiFlow - 実用英単語帳＆学習システム</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            300: '#a5b4fc',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 3Dフリップカード用のカスタムスタイル */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+        .card-transition {
+            transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+        
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.7);
+        }
+
+        /* アニメーション */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.05); opacity: 0.3; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+        .speaking-ring {
+            animation: pulse-ring 1.5s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- トースト通知コンテナ -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ヘッダーナビゲーション -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <!-- ロゴ -->
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchTab('dashboard')">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-primary-500/20">
+                    <i class="fa-solid fa-layer-group text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight leading-none text-slate-900 dark:text-white">LexiFlow</h1>
+                    <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">実用英単語帳</span>
+                </div>
+            </div>
+
+            <!-- デスクトップ用ナビゲーションタブ -->
+            <nav class="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie"></i> ダッシュボード
+                </button>
+                <button onclick="switchTab('flashcard')" data-tab="flashcard" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-clone"></i> カード学習
+                </button>
+                <button onclick="switchTab('quiz')" data-tab="quiz" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-list-check"></i> 4択クイズ
+                </button>
+                <button onclick="switchTab('spelling')" data-tab="spelling" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-keyboard"></i> スペリング・聴解
+                </button>
+                <button onclick="switchTab('manage')" data-tab="manage" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-book"></i> 単語帳管理
+                </button>
+            </nav>
+
+            <!-- 右側アクション（音声設定・テーマ切替） -->
+            <div class="flex items-center gap-2">
+                <!-- 音声設定ドロップダウンボタン -->
+                <div class="relative">
+                    <button id="audio-settings-btn" onclick="toggleAudioPopover()" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5 text-sm font-medium" title="音声設定">
+                        <i class="fa-solid fa-volume-high text-primary-500"></i>
+                        <span id="current-accent-badge" class="text-xs font-bold px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300">US</span>
+                    </button>
+                    <!-- 音声設定ポップオーバー -->
+                    <div id="audio-popover" class="hidden absolute right-0 mt-2 w-64 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-4 z-50 animate-fade-in">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">音声読み上げ設定</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">発音アクセント</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button onclick="setAccent('en-US')" id="btn-accent-us" class="py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center justify-center gap-1.5">
+                                        🇺🇸 アメリカ英語
+                                    </button>
+                                    <button onclick="setAccent('en-GB')" id="btn-accent-gb" class="py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center justify-center gap-1.5">
+                                        🇬🇧 イギリス英語
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                    <span>再生速度</span>
+                                    <span id="speech-rate-val" class="font-bold text-primary-600 dark:text-primary-400">1.0x</span>
+                                </div>
+                                <input type="range" id="speech-rate-slider" min="0.6" max="1.4" step="0.1" value="1.0" oninput="setSpeechRate(this.value)" class="w-full accent-primary-600 cursor-pointer">
+                                <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                                    <span>ゆっくり (0.6)</span>
+                                    <span>標準 (1.0)</span>
+                                    <span>速い (1.4)</span>
+                                </div>
+                            </div>
+                            <button onclick="speakText('Welcome to LexiFlow! Let us master English vocabulary together.')" class="w-full py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-play"></i> テスト再生
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ダークモード切り替えボタン -->
+                <button onclick="toggleTheme()" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="テーマ切り替え">
+                    <i id="theme-icon" class="fa-solid fa-moon text-base"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツエリア -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-8">
+
+        <!-- ==================== 1. ダッシュボード画面 ==================== -->
+        <section id="view-dashboard" class="tab-view space-y-6 animate-fade-in">
+            <!-- ウェルカムバナー＆フィルター -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">学習ダッシュボード</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">今日も一歩ずつ語彙力を伸ばしましょう！学習対象を絞り込んで開始できます。</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="global-category-filter" onchange="updateGlobalFilter()" class="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-sm rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-primary-500 outline-none font-medium">
+                        <option value="ALL">すべてのカテゴリー</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 統計カードグリッド -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- 総単語数 -->
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">登録単語数</span>
+                        <div class="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                            <i class="fa-solid fa-book-open text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="stat-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">0</span>
+                        <span class="text-xs text-slate-500">語</span>
+                    </div>
+                </div>
+
+                <!-- 習得済み単語 -->
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">完璧に習得</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <i class="fa-solid fa-check-double text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="stat-mastered" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">0</span>
+                        <span class="text-xs text-slate-500">語 (<span id="stat-mastered-pct">0</span>%)</span>
+                    </div>
+                </div>
+
+                <!-- クイズ正答率 -->
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">テスト正答率</span>
+                        <div class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                            <i class="fa-solid fa-bullseye text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="stat-accuracy" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">--</span>
+                        <span class="text-xs text-slate-500">%</span>
+                    </div>
+                </div>
+
+                <!-- 連続学習日数 -->
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">連続学習日数</span>
+                        <div class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                            <i class="fa-solid fa-fire text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="stat-streak" class="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400">1</span>
+                        <span class="text-xs text-slate-500">日連続</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 習得状況プログレスバー -->
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">全体の習得バランス</h3>
+                    <div class="flex items-center gap-4 text-xs font-medium">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>完璧 (<span id="count-mastered">0</span>)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>曖昧 (<span id="count-learning">0</span>)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>苦手 (<span id="count-hard">0</span>)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-600"></span>未学習 (<span id="count-new">0</span>)</span>
+                    </div>
+                </div>
+                <div class="w-full h-4 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden flex">
+                    <div id="bar-mastered" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+                    <div id="bar-learning" class="bg-amber-400 h-full transition-all duration-500" style="width: 0%"></div>
+                    <div id="bar-hard" class="bg-rose-500 h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 3つの学習モード選択カード -->
+            <div>
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-200 mb-3">学習モードを選択</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- モード1: フラッシュカード -->
+                    <div onclick="switchTab('flashcard')" class="group cursor-pointer bg-white dark:bg-slate-800 hover:border-primary-500 dark:hover:border-primary-500 p-6 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 transition-all hover:shadow-md flex flex-col justify-between">
+                        <div>
+                            <div class="w-12 h-12 rounded-2xl bg-primary-50 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-clone"></i>
+                            </div>
+                            <h4 class="text-lg font-bold text-slate-900 dark:text-white mb-1">フラッシュカード学習</h4>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">発音記号とネイティブ音声を確認しながら3Dカードでテンポよく記憶。苦手単語の重点復習にも対応。</p>
+                        </div>
+                        <div class="mt-5 flex items-center text-sm font-semibold text-primary-600 dark:text-primary-400">
+                            学習を始める <i class="fa-solid fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+                        </div>
+                    </div>
+
+                    <!-- モード2: 4択クイズ -->
+                    <div onclick="switchTab('quiz')" class="group cursor-pointer bg-white dark:bg-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 p-6 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 transition-all hover:shadow-md flex flex-col justify-between">
+                        <div>
+                            <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-list-check"></i>
+                            </div>
+                            <h4 class="text-lg font-bold text-slate-900 dark:text-white mb-1">4択スピードクイズ</h4>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">「英語→日本語」「日本語→英語」の双方向出題に対応。瞬発力と意味の定着度をテストします。</p>
+                        </div>
+                        <div class="mt-5 flex items-center text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                            クイズに挑戦 <i class="fa-solid fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+                        </div>
+                    </div>
+
+                    <!-- モード3: スペリング・リスニング -->
+                    <div onclick="switchTab('spelling')" class="group cursor-pointer bg-white dark:bg-slate-800 hover:border-amber-500 dark:hover:border-amber-500 p-6 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 transition-all hover:shadow-md flex flex-col justify-between">
+                        <div>
+                            <div class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-keyboard"></i>
+                            </div>
+                            <h4 class="text-lg font-bold text-slate-900 dark:text-white mb-1">スペリング＆リスニング</h4>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">音声と日本語訳をヒントに正確なスペルをタイピング。ライティング力と聴き取り力を同時に強化。</p>
+                        </div>
+                        <div class="mt-5 flex items-center text-sm font-semibold text-amber-600 dark:text-amber-400">
+                            テストを開始 <i class="fa-solid fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- カテゴリー別進捗サマリー -->
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-200 mb-4">カテゴリー別進捗</h3>
+                <div id="category-progress-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- JSで動的に生成 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. フラッシュカードモード ==================== -->
+        <section id="view-flashcard" class="tab-view hidden space-y-5 animate-fade-in max-w-3xl mx-auto">
+            <!-- コントロールバー -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="fc-category" onchange="initFlashcards()" class="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs sm:text-sm rounded-xl px-3 py-2 outline-none font-medium">
+                        <option value="ALL">全カテゴリー</option>
+                    </select>
+                    <select id="fc-status-filter" onchange="initFlashcards()" class="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs sm:text-sm rounded-xl px-3 py-2 outline-none font-medium">
+                        <option value="ALL">すべて表示</option>
+                        <option value="WEAK">未習得・苦手のみ</option>
+                        <option value="MASTERED">習得済みのみ</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="shuffleFlashcards()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-xs font-semibold transition-colors flex items-center gap-1.5" title="カードをシャッフル">
+                        <i class="fa-solid fa-shuffle"></i> シャッフル
+                    </button>
+                    <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none bg-slate-100 dark:bg-slate-700 px-3 py-2 rounded-xl">
+                        <input type="checkbox" id="fc-autoplay" checked class="accent-primary-600 rounded">
+                        自動発音
+                    </label>
+                </div>
+            </div>
+
+            <!-- 進捗インジケーター -->
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400 px-1">
+                <span id="fc-counter">1 / 25</span>
+                <span class="hidden sm:inline">ショートカット: [Space] 反転 / [←][→] 移動 / [1][2][3] 評価 / [A] 音声</span>
+            </div>
+
+            <!-- 3Dフラッシュカード本体 -->
+            <div id="fc-container" class="perspective-1000 w-full h-[380px] sm:h-[420px] cursor-pointer select-none" onclick="flipCard()">
+                <div id="fc-inner" class="relative w-full h-full transform-style-3d card-transition">
+                    
+                    <!-- 表面 (Front: 英単語) -->
+                    <div class="absolute inset-0 backface-hidden bg-white dark:bg-slate-800 rounded-3xl shadow-lg border border-slate-200/90 dark:border-slate-700 p-6 sm:p-10 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span id="fc-front-cat" class="px-3 py-1 rounded-full text-xs font-bold bg-primary-50 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300">ビジネス</span>
+                            <span id="fc-front-status" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-500">未学習</span>
+                        </div>
+
+                        <div class="text-center my-auto space-y-3">
+                            <span id="fc-pos" class="inline-block px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">動詞</span>
+                            <h3 id="fc-word" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white break-words">implement</h3>
+                            <p id="fc-phonetic" class="text-base sm:text-lg font-mono text-slate-400 dark:text-slate-400">/ˈɪmplɪment/</p>
+                            
+                            <div class="pt-3">
+                                <button onclick="event.stopPropagation(); speakCurrentCardWord()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary-50 hover:bg-primary-100 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 text-primary-600 dark:text-primary-300 font-semibold text-sm transition-all active:scale-95">
+                                    <i class="fa-solid fa-volume-high"></i> 発音を聞く
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="text-center text-xs text-slate-400 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate"></i> カードをタップして意味と例文を表示
+                        </div>
+                    </div>
+
+                    <!-- 裏面 (Back: 意味・例文) -->
+                    <div class="absolute inset-0 backface-hidden rotate-y-180 bg-white dark:bg-slate-800 rounded-3xl shadow-lg border-2 border-primary-500/30 dark:border-primary-500/40 p-6 sm:p-10 flex flex-col justify-between overflow-y-auto">
+                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+                            <div class="flex items-center gap-2">
+                                <span id="fc-back-word" class="font-bold text-lg text-slate-900 dark:text-white">implement</span>
+                                <button onclick="event.stopPropagation(); speakCurrentCardWord()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 hover:bg-primary-100 dark:hover:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center transition-colors">
+                                    <i class="fa-solid fa-volume-high text-xs"></i>
+                                </button>
+                            </div>
+                            <span id="fc-back-pos" class="text-xs font-bold px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">動詞</span>
+                        </div>
+
+                        <div class="my-auto py-4 space-y-5">
+                            <!-- 日本語訳 -->
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">日本語訳</span>
+                                <p id="fc-meaning" class="text-2xl sm:text-3xl font-bold text-primary-600 dark:text-primary-400 mt-1">〜を実行する、導入する</p>
+                            </div>
+
+                            <!-- 例文ボックス -->
+                            <div class="bg-slate-50 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+                                <div class="flex items-start justify-between gap-2">
+                                    <p id="fc-example-en" class="text-sm sm:text-base font-medium text-slate-800 dark:text-slate-200 leading-relaxed">We plan to implement the new policy next month.</p>
+                                    <button onclick="event.stopPropagation(); speakCurrentCardExample()" class="shrink-0 w-8 h-8 rounded-lg bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 hover:text-primary-600 flex items-center justify-center transition-colors" title="例文を読み上げ">
+                                        <i class="fa-solid fa-volume-low text-sm"></i>
+                                    </button>
+                                </div>
+                                <p id="fc-example-ja" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">私たちは来月その新しい方針を実行する予定です。</p>
+                            </div>
+                        </div>
+
+                        <div class="text-center text-xs text-slate-400">
+                            下のボタンで習得度を記録しましょう
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 空状態メッセージ -->
+            <div id="fc-empty" class="hidden bg-white dark:bg-slate-800 rounded-3xl p-12 text-center border border-slate-200 dark:border-slate-700">
+                <div class="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-400 flex items-center justify-center text-2xl mx-auto mb-4">
+                    <i class="fa-solid fa-inbox"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800 dark:text-white">該当する単語がありません</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">フィルター条件を変更するか、新しい単語を追加してください。</p>
+            </div>
+
+            <!-- 自己評価＆ナビゲーションボタン -->
+            <div id="fc-controls" class="space-y-4">
+                <!-- 習得度評価ボタン -->
+                <div class="grid grid-cols-3 gap-3">
+                    <button onclick="rateCard('hard')" class="py-3 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 font-bold text-sm transition-all active:scale-95 flex flex-col items-center gap-1">
+                        <span><i class="fa-solid fa-face-frown mr-1"></i>苦手</span>
+                        <span class="text-[10px] font-normal opacity-75">要復習 (キー: 1)</span>
+                    </button>
+                    <button onclick="rateCard('learning')" class="py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 font-bold text-sm transition-all active:scale-95 flex flex-col items-center gap-1">
+                        <span><i class="fa-solid fa-face-meh mr-1"></i>曖昧</span>
+                        <span class="text-[10px] font-normal opacity-75">もう少し (キー: 2)</span>
+                    </button>
+                    <button onclick="rateCard('mastered')" class="py-3 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 font-bold text-sm transition-all active:scale-95 flex flex-col items-center gap-1">
+                        <span><i class="fa-solid fa-face-smile-beam mr-1"></i>完璧</span>
+                        <span class="text-[10px] font-normal opacity-75">習得済み (キー: 3)</span>
+                    </button>
+                </div>
+
+                <!-- 前へ・次へボタン -->
+                <div class="flex items-center justify-between gap-4">
+                    <button onclick="prevCard()" class="flex-1 py-3 px-5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 font-semibold text-sm transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-chevron-left"></i> 前の単語
+                    </button>
+                    <button onclick="flipCard()" class="py-3 px-6 rounded-2xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 dark:hover:bg-slate-600 text-white font-semibold text-sm transition-colors">
+                        反転
+                    </button>
+                    <button onclick="nextCard()" class="flex-1 py-3 px-5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 font-semibold text-sm transition-colors flex items-center justify-center gap-2">
+                        次の単語 <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. 4択クイズモード ==================== -->
+        <section id="view-quiz" class="tab-view hidden space-y-6 animate-fade-in max-w-2xl mx-auto">
+            <!-- クイズ設定画面 -->
+            <div id="quiz-setup" class="bg-white dark:bg-slate-800 p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 space-y-6">
+                <div class="text-center space-y-2">
+                    <div class="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl mx-auto">
+                        <i class="fa-solid fa-list-check"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-900 dark:text-white">4択スピードクイズ</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">出題形式とカテゴリーを選んでテストを開始しましょう</p>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">出題カテゴリー</label>
+                        <select id="quiz-category" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl px-4 py-3 text-sm font-medium outline-none">
+                            <option value="ALL">すべてのカテゴリー</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">出題方向</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="quiz-direction" value="en-to-ja" checked class="peer hidden">
+                                <div class="p-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-emerald-500 peer-checked:bg-emerald-50/50 dark:peer-checked:bg-emerald-900/20 text-center transition-all">
+                                    <div class="font-bold text-sm">英単語 → 日本語</div>
+                                    <div class="text-xs text-slate-500 mt-0.5">リーディング・聴解向け</div>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="quiz-direction" value="ja-to-en" class="peer hidden">
+                                <div class="p-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-emerald-500 peer-checked:bg-emerald-50/50 dark:peer-checked:bg-emerald-900/20 text-center transition-all">
+                                    <div class="font-bold text-sm">日本語 → 英単語</div>
+                                    <div class="text-xs text-slate-500 mt-0.5">スピーキング・英作文向け</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">問題数</label>
+                        <div class="grid grid-cols-3 gap-3">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="quiz-count" value="5" class="peer hidden">
+                                <div class="py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-emerald-500 peer-checked:bg-emerald-50/50 dark:peer-checked:bg-emerald-900/20 text-center font-bold text-sm">5問</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="quiz-count" value="10" checked class="peer hidden">
+                                <div class="py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-emerald-500 peer-checked:bg-emerald-50/50 dark:peer-checked:bg-emerald-900/20 text-center font-bold text-sm">10問</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="quiz-count" value="20" class="peer hidden">
+                                <div class="py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-emerald-500 peer-checked:bg-emerald-50/50 dark:peer-checked:bg-emerald-900/20 text-center font-bold text-sm">20問</div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="startQuiz()" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow-lg shadow-emerald-600/20 transition-all active:scale-98">
+                    クイズを開始する
+                </button>
+            </div>
+
+            <!-- クイズプレイ画面 -->
+            <div id="quiz-play" class="hidden space-y-5">
+                <!-- ヘッダー情報 -->
+                <div class="flex items-center justify-between bg-white dark:bg-slate-800 px-5 py-3.5 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                    <span id="quiz-progress-text" class="text-sm font-bold text-slate-700 dark:text-slate-200">第 1 / 10 問</span>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
+                            正解: <span id="quiz-current-score">0</span>
+                        </span>
+                        <button onclick="abortQuiz()" class="text-xs text-slate-400 hover:text-rose-500 font-medium">中断</button>
+                    </div>
+                </div>
+
+                <!-- 問題カード -->
+                <div class="bg-white dark:bg-slate-800 p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 text-center space-y-3">
+                    <span id="quiz-q-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300">名詞</span>
+                    <h3 id="quiz-question" class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white py-2">negotiation</h3>
+                    <div id="quiz-audio-wrap">
+                        <button onclick="speakQuizQuestion()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-slate-100 dark:bg-slate-700 hover:bg-primary-50 dark:hover:bg-primary-900/40 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors">
+                            <i class="fa-solid fa-volume-high text-primary-500"></i> 音声を再生
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4択ボタン -->
+                <div id="quiz-options" class="grid grid-cols-1 gap-3">
+                    <!-- JSで動的に4つの選択肢を生成 -->
+                </div>
+
+                <!-- 解説＆次へボタン -->
+                <div id="quiz-feedback" class="hidden bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3 animate-fade-in">
+                    <div class="flex items-center justify-between">
+                        <span id="quiz-feedback-title" class="font-bold text-base"></span>
+                        <button onclick="speakQuizExample()" class="text-xs font-semibold text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1">
+                            <i class="fa-solid fa-volume-low"></i> 例文を聞く
+                        </button>
+                    </div>
+                    <div class="text-xs sm:text-sm bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl">
+                        <p id="quiz-feedback-en" class="font-medium text-slate-800 dark:text-slate-200"></p>
+                        <p id="quiz-feedback-ja" class="text-slate-500 dark:text-slate-400 mt-1"></p>
+                    </div>
+                    <button onclick="nextQuizQuestion()" class="w-full py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-sm transition-colors">
+                        次の問題へ <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- クイズ結果画面 -->
+            <div id="quiz-result" class="hidden bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 text-center space-y-6 animate-fade-in">
+                <div class="w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-3xl mx-auto">
+                    <i class="fa-solid fa-trophy"></i>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-bold text-slate-900 dark:text-white">クイズ完了！</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">お疲れ様でした！今回のスコアは以下の通りです。</p>
+                </div>
+                <div class="py-4 px-6 bg-slate-50 dark:bg-slate-900/60 rounded-2xl inline-block">
+                    <div class="text-4xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                        <span id="quiz-final-score">8</span> <span class="text-xl text-slate-400">/ <span id="quiz-final-total">10</span></span>
+                    </div>
+                    <div id="quiz-final-comment" class="text-xs font-bold text-slate-500 mt-1">素晴らしい成績です！</div>
+                </div>
+                <div id="quiz-missed-list" class="text-left space-y-2 max-h-60 overflow-y-auto">
+                    <!-- 間違えた単語の復習リスト -->
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="resetQuizUI()" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 font-bold text-sm transition-colors">
+                        設定に戻る
+                    </button>
+                    <button onclick="startQuiz()" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-colors">
+                        もう一度挑戦
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. スペリング・リスニングモード ==================== -->
+        <section id="view-spelling" class="tab-view hidden space-y-5 animate-fade-in max-w-2xl mx-auto">
+            <!-- 設定＆フィルターバー -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                <div class="flex items-center gap-2">
+                    <select id="sp-category" onchange="initSpelling()" class="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs sm:text-sm rounded-xl px-3 py-2 outline-none font-medium">
+                        <option value="ALL">全カテゴリー</option>
+                    </select>
+                    <select id="sp-mode" onchange="renderSpellingCard()" class="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs sm:text-sm rounded-xl px-3 py-2 outline-none font-medium">
+                        <option value="normal">通常モード (和訳＋音声)</option>
+                        <option value="dictation">ディクテーション (音声のみ)</option>
+                    </select>
+                </div>
+                <span id="sp-counter" class="text-xs font-bold text-slate-500">1 / 25</span>
+            </div>
+
+            <!-- スペリング問題カード -->
+            <div id="sp-card" class="bg-white dark:bg-slate-800 p-6 sm:p-10 rounded-3xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 space-y-6">
+                <div class="text-center space-y-4">
+                    <span id="sp-pos" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300">名詞</span>
+                    
+                    <!-- 日本語ヒント -->
+                    <div id="sp-meaning-box">
+                        <h3 id="sp-meaning" class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">〜を実行する、導入する</h3>
+                    </div>
+
+                    <!-- 音声再生ボタン -->
+                    <div class="flex items-center justify-center gap-3 pt-1">
+                        <button onclick="speakSpellingWord(1.0)" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm shadow-md shadow-amber-500/20 transition-all active:scale-95">
+                            <i class="fa-solid fa-volume-high"></i> 発音を聞く
+                        </button>
+                        <button onclick="speakSpellingWord(0.65)" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-xs font-semibold transition-colors" title="ゆっくり再生">
+                            <i class="fa-solid fa-ear-listen"></i> ゆっくり
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 入力フォーム -->
+                <form onsubmit="checkSpelling(event)" class="space-y-4 max-w-md mx-auto">
+                    <div class="relative">
+                        <input type="text" id="sp-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="英単語を入力してください..." class="w-full text-center text-xl sm:text-2xl font-bold tracking-wider py-3.5 px-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 focus:border-amber-500 dark:focus:border-amber-500 outline-none transition-colors">
+                    </div>
+
+                    <!-- 文字数＆頭文字ヒント -->
+                    <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+                        <span id="sp-length-hint">文字数: 9文字</span>
+                        <button type="button" onclick="showSpellingHint()" class="text-amber-600 dark:text-amber-400 font-semibold hover:underline">
+                            <i class="fa-regular fa-lightbulb"></i> ヒントを表示
+                        </button>
+                    </div>
+                    <div id="sp-hint-display" class="hidden text-center font-mono text-base tracking-widest font-bold text-amber-600 dark:text-amber-400 bg-amber-50/70 dark:bg-amber-900/20 py-2 rounded-xl"></div>
+
+                    <button type="submit" id="sp-submit-btn" class="w-full py-3.5 rounded-2xl bg-slate-900 dark:bg-primary-600 hover:bg-slate-800 dark:hover:bg-primary-700 text-white font-bold text-sm transition-all">
+                        答え合わせ (Enter)
+                    </button>
+                </form>
+
+                <!-- 結果フィードバック -->
+                <div id="sp-feedback" class="hidden p-5 rounded-2xl border space-y-3 animate-fade-in">
+                    <div class="flex items-center justify-between">
+                        <span id="sp-result-badge" class="font-bold text-base"></span>
+                        <span id="sp-phonetic" class="font-mono text-xs text-slate-400"></span>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">正解のスペル・意味</div>
+                        <div class="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5" id="sp-correct-answer"></div>
+                        <div class="text-sm text-slate-600 dark:text-slate-300 mt-0.5" id="sp-correct-meaning"></div>
+                    </div>
+                    <div class="text-xs bg-white/60 dark:bg-slate-900/60 p-3 rounded-xl">
+                        <p id="sp-example-en" class="font-medium"></p>
+                        <p id="sp-example-ja" class="text-slate-500 mt-0.5"></p>
+                    </div>
+                    <button onclick="nextSpellingCard()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm transition-colors">
+                        次の単語へ <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 5. 単語帳管理画面 ==================== -->
+        <section id="view-manage" class="tab-view hidden space-y-6 animate-fade-in">
+            <!-- アクションヘッダー -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900 dark:text-white">単語帳のカスタマイズ・管理</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">オリジナル単語の追加・編集や、JSON/CSV形式での一括インポート・エクスポートが可能です。</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openWordModal()" class="px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-sm shadow-md shadow-primary-600/20 transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> 新規単語を追加
+                    </button>
+                    <button onclick="openImportExportModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-sm transition-colors flex items-center gap-2">
+                        <i class="fa-solid fa-file-import"></i> 入出力 / リセット
+                    </button>
+                </div>
+            </div>
+
+            <!-- 検索＆フィルターバー -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80">
+                <div class="sm:col-span-6 relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="manage-search" oninput="renderWordList()" placeholder="英単語・日本語訳・例文で検索..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none focus:border-primary-500">
+                </div>
+                <div class="sm:col-span-3">
+                    <select id="manage-cat-filter" onchange="renderWordList()" class="w-full py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none">
+                        <option value="ALL">すべてのカテゴリー</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-3">
+                    <select id="manage-status-filter" onchange="renderWordList()" class="w-full py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none">
+                        <option value="ALL">すべての習得度</option>
+                        <option value="new">未学習</option>
+                        <option value="hard">苦手</option>
+                        <option value="learning">曖昧</option>
+                        <option value="mastered">完璧</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 単語一覧リスト -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 overflow-hidden">
+                <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs font-bold text-slate-500">
+                    <span>表示件数: <span id="manage-count" class="text-slate-800 dark:text-white">0</span> 語</span>
+                    <span>音声アイコンで発音確認</span>
+                </div>
+                <div id="manage-word-list" class="divide-y divide-slate-100 dark:divide-slate-700/80">
+                    <!-- JSで動的に単語行を生成 -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- モバイル用ボトムナビゲーション -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex justify-around items-center h-16 px-1">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center w-full h-full text-[10px] font-medium gap-1">
+            <i class="fa-solid fa-chart-pie text-base"></i>
+            <span>ホーム</span>
+        </button>
+        <button onclick="switchTab('flashcard')" data-tab="flashcard" class="mobile-nav-btn flex flex-col items-center justify-center w-full h-full text-[10px] font-medium gap-1">
+            <i class="fa-solid fa-clone text-base"></i>
+            <span>カード</span>
+        </button>
+        <button onclick="switchTab('quiz')" data-tab="quiz" class="mobile-nav-btn flex flex-col items-center justify-center w-full h-full text-[10px] font-medium gap-1">
+            <i class="fa-solid fa-list-check text-base"></i>
+            <span>4択クイズ</span>
+        </button>
+        <button onclick="switchTab('spelling')" data-tab="spelling" class="mobile-nav-btn flex flex-col items-center justify-center w-full h-full text-[10px] font-medium gap-1">
+            <i class="fa-solid fa-keyboard text-base"></i>
+            <span>スペリング</span>
+        </button>
+        <button onclick="switchTab('manage')" data-tab="manage" class="mobile-nav-btn flex flex-col items-center justify-center w-full h-full text-[10px] font-medium gap-1">
+            <i class="fa-solid fa-book text-base"></i>
+            <span>管理</span>
+        </button>
+    </nav>
+
+    <!-- ==================== モーダル1: 単語追加・編集 ==================== -->
+    <div id="word-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-700 animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-5">
+                <h3 id="word-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">新しい単語を追加</h3>
+                <button onclick="closeWordModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-400">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="word-form" onsubmit="saveWord(event)" class="space-y-4">
+                <input type="hidden" id="edit-word-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">英単語・熟語 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="input-word" required placeholder="例: sustainable" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none focus:border-primary-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">発音記号 (任意)</label>
+                        <input type="text" id="input-phonetic" placeholder="例: /səˈsteɪnəbl/" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm font-mono outline-none focus:border-primary-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">品詞</label>
+                        <select id="input-pos" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none">
+                            <option value="名詞">名詞</option>
+                            <option value="動詞">動詞</option>
+                            <option value="形容詞">形容詞</option>
+                            <option value="副詞">副詞</option>
+                            <option value="熟語・句動詞">熟語・句動詞</option>
+                            <option value="その他">その他</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">カテゴリー <span class="text-rose-500">*</span></label>
+                        <input type="text" id="input-category" list="category-suggestions" required placeholder="例: ビジネス" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none focus:border-primary-500">
+                        <datalist id="category-suggestions">
+                            <option value="ビジネス">
+                            <option value="TOEIC頻出">
+                            <option value="日常会話">
+                            <option value="IT・テクノロジー">
+                            <option value="時事・ニュース">
+                        </datalist>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">日本語訳 <span class="text-rose-500">*</span></label>
+                    <input type="text" id="input-meaning" required placeholder="例: 持続可能な、環境を破壊しない" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none focus:border-primary-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">英語例文 (任意)</label>
+                    <textarea id="input-example-en" rows="2" placeholder="例: We are committed to sustainable development." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none focus:border-primary-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">例文の日本語訳 (任意)</label>
+                    <textarea id="input-example-ja" rows="2" placeholder="例: 私たちは持続可能な開発に取り組んでいます。" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-sm outline-none focus:border-primary-500"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeWordModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-sm font-semibold">キャンセル</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold shadow-md shadow-primary-600/20">保存する</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== モーダル2: インポート・エクスポート・リセット ==================== -->
+    <div id="io-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-700 animate-fade-in space-y-6">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">データのバックアップ・一括登録</h3>
+                <button onclick="closeImportExportModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-400">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- エクスポート -->
+            <div class="space-y-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">エクスポート (ダウンロード)</h4>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="exportData('json')" class="py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-primary-50 dark:hover:bg-primary-900/30 border border-slate-200 dark:border-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+                        <i class="fa-solid fa-file-code text-primary-500"></i> JSON形式
+                    </button>
+                    <button onclick="exportData('csv')" class="py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 border border-slate-200 dark:border-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+                        <i class="fa-solid fa-file-csv text-emerald-500"></i> CSV形式
+                    </button>
+                </div>
+            </div>
+
+            <!-- インポート -->
+            <div class="space-y-2 border-t border-slate-100 dark:border-slate-700 pt-5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">インポート (ファイル読み込み)</h4>
+                <p class="text-xs text-slate-500">JSONまたはCSVファイル（ヘッダー: word,phonetic,pos,meaning,category,exampleEn,exampleJa）を選択して単語を追加します。</p>
+                <label class="block w-full cursor-pointer border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-primary-500 rounded-2xl p-4 text-center transition-colors">
+                    <i class="fa-solid fa-cloud-arrow-up text-2xl text-primary-500 mb-1"></i>
+                    <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">クリックしてファイルを選択 (.json / .csv)</div>
+                    <input type="file" id="import-file-input" accept=".json,.csv" onchange="handleFileImport(event)" class="hidden">
+                </label>
+            </div>
+
+            <!-- 初期化リセット -->
+            <div class="space-y-2 border-t border-slate-100 dark:border-slate-700 pt-5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-rose-500">データ初期化</h4>
+                <div class="flex items-center justify-between bg-rose-50 dark:bg-rose-950/30 p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/50">
+                    <span class="text-xs text-rose-700 dark:text-rose-300">学習記録と追加単語を初期状態に戻します</span>
+                    <button id="btn-reset-confirm" onclick="handleResetClick()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors shrink-0">
+                        初期データに戻す
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JavaScript ロジック ==================== -->
+    <script>
+        /**
+         * 1. 初期プリセットデータ (25語: ビジネス / TOEIC頻出 / 日常会話 / IT・テクノロジー)
+         */
+        const DEFAULT_WORDS = [
+            // ビジネス
+            { id: 'w1', word: 'implement', phonetic: '/ˈɪmplɪment/', pos: '動詞', meaning: '〜を実行する、導入する', category: 'ビジネス', exampleEn: 'We plan to implement the new security policy next month.', exampleJa: '私たちは来月、新しいセキュリティ方針を導入する予定です。', status: 'new' },
+            { id: 'w2', word: 'negotiate', phonetic: '/nɪˈɡoʊʃieɪt/', pos: '動詞', meaning: '交渉する、取り決める', category: 'ビジネス', exampleEn: 'They are currently negotiating the terms of the contract.', exampleJa: '彼らは現在、契約条件について交渉している。', status: 'new' },
+            { id: 'w3', word: 'collaborate', phonetic: '/kəˈlæbəreɪt/', pos: '動詞', meaning: '共同で働く、協力する', category: 'ビジネス', exampleEn: 'Our marketing team collaborated with external designers.', exampleJa: '私たちのマーケティングチームは外部デザイナーと協力した。', status: 'new' },
+            { id: 'w4', word: 'agenda', phonetic: '/əˈdʒendə/', pos: '名詞', meaning: '議題、協議事項', category: 'ビジネス', exampleEn: 'The first item on today’s agenda is the quarterly budget.', exampleJa: '本日の議題の最初の項目は四半期予算です。', status: 'new' },
+            { id: 'w5', word: 'consensus', phonetic: '/kənˈsensəs/', pos: '名詞', meaning: '総意、意見の一致', category: 'ビジネス', exampleEn: 'After a long discussion, the board reached a consensus.', exampleJa: '長い議論の末、取締役会は意見の一致に達した。', status: 'new' },
+            { id: 'w6', word: 'delegate', phonetic: '/ˈdelɪɡeɪt/', pos: '動詞', meaning: '（権限・仕事などを）委任する', category: 'ビジネス', exampleEn: 'A good manager knows how to delegate tasks effectively.', exampleJa: '優れたマネージャーは業務を効果的に委任する方法を知っている。', status: 'new' },
+            { id: 'w7', word: 'streamline', phonetic: '/ˈstriːmlaɪn/', pos: '動詞', meaning: '〜を合理化する、効率化する', category: 'ビジネス', exampleEn: 'The new software will streamline our accounting process.', exampleJa: '新しいソフトウェアは私たちの経理プロセスを効率化するだろう。', status: 'new' },
+
+            // TOEIC頻出
+            { id: 'w8', word: 'comprehensive', phonetic: '/ˌkɑːmprɪˈhensɪv/', pos: '形容詞', meaning: '包括的な、広範囲にわたる', category: 'TOEIC頻出', exampleEn: 'We offer a comprehensive training program for new hires.', exampleJa: '私たちは新入社員向けに包括的な研修プログラムを提供しています。', status: 'new' },
+            { id: 'w9', word: 'mandatory', phonetic: '/ˈmændətɔːri/', pos: '形容詞', meaning: '義務的な、強制の', category: 'TOEIC頻出', exampleEn: 'Attendance at the safety workshop is mandatory for all staff.', exampleJa: '安全ワークショップへの参加は全スタッフに義務付けられています。', status: 'new' },
+            { id: 'w10', word: 'reimburse', phonetic: '/ˌriːɪmˈbɜːrs/', pos: '動詞', meaning: '〜を払い戻す、経費を精算する', category: 'TOEIC頻出', exampleEn: 'The company will reimburse you for all travel expenses.', exampleJa: '会社はあなたの出張費をすべて払い戻します。', status: 'new' },
+            { id: 'w11', word: 'itinerary', phonetic: '/aɪˈtɪnəreri/', pos: '名詞', meaning: '旅程表、旅行計画', category: 'TOEIC頻出', exampleEn: 'Please check your flight itinerary before heading to the airport.', exampleJa: '空港へ向かう前にフライトの旅程表を確認してください。', status: 'new' },
+            { id: 'w12', word: 'accommodate', phonetic: '/əˈkɑːmədeɪt/', pos: '動詞', meaning: '〜を収容する、（要望などに）応じる', category: 'TOEIC頻出', exampleEn: 'The conference hall can accommodate up to 500 guests.', exampleJa: 'その会議ホールは最大500名の来賓を収容できます。', status: 'new' },
+            { id: 'w13', word: 'tentative', phonetic: '/ˈtentətɪv/', pos: '形容詞', meaning: '仮の、暫定的な', category: 'TOEIC頻出', exampleEn: 'We have set a tentative date for the product launch.', exampleJa: '私たちは製品発売の暫定的な日程を設定しました。', status: 'new' },
+            { id: 'w14', word: 'merchandise', phonetic: '/ˈmɜːrtʃəndaɪs/', pos: '名詞', meaning: '商品、製品', category: 'TOEIC頻出', exampleEn: 'Defective merchandise can be returned within 30 days.', exampleJa: '不良品は30日以内であれば返品可能です。', status: 'new' },
+
+            // 日常会話
+            { id: 'w15', word: 'spontaneous', phonetic: '/spɑːnˈteɪniəs/', pos: '形容詞', meaning: '自発的な、衝動的な、自然な', category: '日常会話', exampleEn: 'We decided to take a spontaneous weekend trip to Kyoto.', exampleJa: '私たちは思い付きで週末に京都へ旅行することにした。', status: 'new' },
+            { id: 'w16', word: 'overwhelmed', phonetic: '/ˌoʊvərˈwelmd/', pos: '形容詞', meaning: '圧倒された、手一杯の', category: '日常会話', exampleEn: 'I felt completely overwhelmed by the amount of work.', exampleJa: '私はその仕事量の多さに完全に圧倒された。', status: 'new' },
+            { id: 'w17', word: 'procrastinate', phonetic: '/prəˈkræstɪneɪt/', pos: '動詞', meaning: '先延ばしにする、ぐずぐずする', category: '日常会話', exampleEn: 'Stop procrastinating and start studying for your exam.', exampleJa: '先延ばしにするのはやめて、試験勉強を始めなさい。', status: 'new' },
+            { id: 'w18', word: 'versatile', phonetic: '/ˈvɜːrsətl/', pos: '形容詞', meaning: '多才な、多用途の', category: '日常会話', exampleEn: 'Eggs are one of the most versatile ingredients in cooking.', exampleJa: '卵は料理において最も用途の広い食材の一つだ。', status: 'new' },
+            { id: 'w19', word: 'hesitate', phonetic: '/ˈhezɪteɪt/', pos: '動詞', meaning: 'ためらう、躊躇する', category: '日常会話', exampleEn: 'Please do not hesitate to contact me if you have any questions.', exampleJa: '何か質問があれば遠慮なく私に連絡してください。', status: 'new' },
+            { id: 'w20', word: 'reliable', phonetic: '/rɪˈlaɪəbl/', pos: '形容詞', meaning: '信頼できる、頼りになる', category: '日常会話', exampleEn: 'She is the most reliable person on our team.', exampleJa: '彼女は私たちのチームで最も頼りになる人物です。', status: 'new' },
+
+            // IT・テクノロジー
+            { id: 'w21', word: 'deploy', phonetic: '/dɪˈplɔɪ/', pos: '動詞', meaning: '配備する、本番環境に展開する', category: 'IT・テクノロジー', exampleEn: 'The engineers will deploy the updated app tonight.', exampleJa: 'エンジニアたちは今夜、更新されたアプリを本番展開する。', status: 'new' },
+            { id: 'w22', word: 'scalable', phonetic: '/ˈskeɪləbl/', pos: '形容詞', meaning: '拡張性のある、規模拡大に対応できる', category: 'IT・テクノロジー', exampleEn: 'We need a scalable cloud infrastructure to handle traffic spikes.', exampleJa: 'トラフィックの急増に対応するため、拡張性のあるクラウド基盤が必要だ。', status: 'new' },
+            { id: 'w23', word: 'vulnerability', phonetic: '/ˌvʌlnərəˈbɪləti/', pos: '名詞', meaning: '脆弱性、弱点', category: 'IT・テクノロジー', exampleEn: 'A critical security vulnerability was patched immediately.', exampleJa: '重大なセキュリティの脆弱性は直ちに修正された。', status: 'new' },
+            { id: 'w24', word: 'intuitive', phonetic: '/ɪnˈtuːɪtɪv/', pos: '形容詞', meaning: '直感的な、使いやすい', category: 'IT・テクノロジー', exampleEn: 'The user interface is clean and remarkably intuitive.', exampleJa: 'そのユーザーインターフェースは洗練されていて驚くほど直感的だ。', status: 'new' },
+            { id: 'w25', word: 'automate', phonetic: '/ˈɔːtəmeɪt/', pos: '動詞', meaning: '自動化する', category: 'IT・テクノロジー', exampleEn: 'We automated repetitive tasks using a simple script.', exampleJa: '私たちはシンプルなスクリプトを使って反復作業を自動化した。', status: 'new' }
+        ];
+
+        /**
+         * 2. アプリケーション状態管理 (State)
+         */
+        const STORAGE_KEY = 'lexiflow_app_data_v1';
+
+        let appState = {
+            words: [],
+            stats: {
+                quizAnswered: 0,
+                quizCorrect: 0,
+                streak: 1,
+                lastStudyDate: new Date().toISOString().split('T')[0]
+            },
+            settings: {
+                theme: 'light',
+                accent: 'en-US',
+                speechRate: 1.0
+            }
+        };
+
+        // 一時的なUI状態
+        let currentTab = 'dashboard';
+        let fcDeck = [];
+        let fcIndex = 0;
+        let isCardFlipped = false;
+
+        let quizState = {
+            questions: [],
+            currentIndex: 0,
+            score: 0,
+            direction: 'en-to-ja',
+            answered: false,
+            missedWords: []
+        };
+
+        let spDeck = [];
+        let spIndex = 0;
+        let spAnswered = false;
+        let resetConfirmTimer = null;
+
+        /**
+         * 3. 初期化＆データ永続化処理
+         */
+        function loadAppState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    appState.words = Array.isArray(parsed.words) && parsed.words.length > 0 ? parsed.words : JSON.parse(JSON.stringify(DEFAULT_WORDS));
+                    appState.stats = { ...appState.stats, ...(parsed.stats || {}) };
+                    appState.settings = { ...appState.settings, ...(parsed.settings || {}) };
+                } else {
+                    appState.words = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+                }
+                updateStreak();
+                saveAppState();
+            } catch (e) {
+                console.error('Failed to load state:', e);
+                appState.words = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+            }
+        }
+
+        function saveAppState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Failed to save state:', e);
+                showToast('データの保存に失敗しました', 'error');
+            }
+        }
+
+        function updateStreak() {
+            const today = new Date().toISOString().split('T')[0];
+            const last = appState.stats.lastStudyDate;
+            if (!last) {
+                appState.stats.streak = 1;
+                appState.stats.lastStudyDate = today;
+                return;
+            }
+            if (last === today) return;
+
+            const diffTime = new Date(today) - new Date(last);
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            if (diffDays === 1) {
+                appState.stats.streak += 1;
+            } else if (diffDays > 1) {
+                appState.stats.streak = 1;
+            }
+            appState.stats.lastStudyDate = today;
+        }
+
+        function recordStudyActivity() {
+            updateStreak();
+            saveAppState();
+        }
+
+        /**
+         * 4. テーマ＆音声読み上げ (Web Speech API)
+         */
+        function applyTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            if (appState.settings.theme === 'dark') {
+                html.classList.add('dark');
+                icon.className = 'fa-solid fa-sun text-amber-400 text-base';
+            } else {
+                html.classList.remove('dark');
+                icon.className = 'fa-solid fa-moon text-base';
+            }
+        }
+
+        function toggleTheme() {
+            appState.settings.theme = appState.settings.theme === 'dark' ? 'light' : 'dark';
+            applyTheme();
+            saveAppState();
+        }
+
+        function toggleAudioPopover() {
+            const pop = document.getElementById('audio-popover');
+            pop.classList.toggle('hidden');
+            updateAudioSettingsUI();
+        }
+
+        function updateAudioSettingsUI() {
+            const isUS = appState.settings.accent === 'en-US';
+            document.getElementById('current-accent-badge').textContent = isUS ? 'US' : 'GB';
+            
+            const btnUs = document.getElementById('btn-accent-us');
+            const btnGb = document.getElementById('btn-accent-gb');
+            
+            const activeClass = 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300';
+            const inactiveClass = 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400';
+
+            btnUs.className = `py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center justify-center gap-1.5 ${isUS ? activeClass : inactiveClass}`;
+            btnGb.className = `py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center justify-center gap-1.5 ${!isUS ? activeClass : inactiveClass}`;
+
+            document.getElementById('speech-rate-slider').value = appState.settings.speechRate;
+            document.getElementById('speech-rate-val').textContent = `${Number(appState.settings.speechRate).toFixed(1)}x`;
+        }
+
+        function setAccent(accent) {
+            appState.settings.accent = accent;
+            updateAudioSettingsUI();
+            saveAppState();
+            showToast(accent === 'en-US' ? 'アメリカ英語に設定しました' : 'イギリス英語に設定しました');
+        }
+
+        function setSpeechRate(rate) {
+            appState.settings.speechRate = parseFloat(rate);
+            document.getElementById('speech-rate-val').textContent = `${Number(rate).toFixed(1)}x`;
+            saveAppState();
+        }
+
+        function speakText(text, customRate = null) {
+            if (!('speechSynthesis' in window)) {
+                showToast('お使いのブラウザは音声読み上げに対応していません', 'error');
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = appState.settings.accent;
+            utterance.rate = customRate !== null ? customRate : appState.settings.speechRate;
+
+            // 適切なネイティブボイスを選択
+            const voices = window.speechSynthesis.getVoices();
+            const targetLang = appState.settings.accent;
+            const matchedVoice = voices.find(v => v.lang === targetLang && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Premium')))
+                              || voices.find(v => v.lang === targetLang)
+                              || voices.find(v => v.lang.startsWith('en'));
+            if (matchedVoice) {
+                utterance.voice = matchedVoice;
+            }
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 外側クリックで音声設定ポップオーバーを閉じる
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('audio-popover');
+            const btn = document.getElementById('audio-settings-btn');
+            if (!pop.contains(e.target) && !btn.contains(e.target)) {
+                pop.classList.add('hidden');
+            }
+        });
+
+        /**
+         * 5. ナビゲーション＆カテゴリー同期
+         */
+        function switchTab(tabName) {
+            currentTab = tabName;
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            // デスクトップナビのアクティブ状態
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 bg-white dark:bg-slate-700 text-primary-600 dark:text-primary-300 shadow-sm';
+                } else {
+                    btn.className = 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+                }
+            });
+
+            // モバイルナビのアクティブ状態
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('text-primary-600', 'dark:text-primary-400', 'font-bold');
+                    btn.classList.remove('text-slate-500', 'dark:text-slate-400');
+                } else {
+                    btn.classList.remove('text-primary-600', 'dark:text-primary-400', 'font-bold');
+                    btn.classList.add('text-slate-500', 'dark:text-slate-400');
+                }
+            });
+
+            // 各タブ固有の初期化
+            if (tabName === 'dashboard') renderDashboard();
+            if (tabName === 'flashcard') initFlashcards();
+            if (tabName === 'quiz') resetQuizUI();
+            if (tabName === 'spelling') initSpelling();
+            if (tabName === 'manage') renderWordList();
+        }
+
+        function getUniqueCategories() {
+            const cats = new Set(appState.words.map(w => w.category).filter(Boolean));
+            return Array.from(cats);
+        }
+
+        function syncCategoryDropdowns() {
+            const categories = getUniqueCategories();
+            const selectIds = ['global-category-filter', 'fc-category', 'quiz-category', 'sp-category', 'manage-cat-filter'];
+            
+            selectIds.forEach(id => {
+                const select = document.getElementById(id);
+                if (!select) return;
+                const currentVal = select.value;
+                const defaultLabel = id === 'global-category-filter' || id === 'manage-cat-filter' || id === 'quiz-category' ? 'すべてのカテゴリー' : '全カテゴリー';
+                
+                select.innerHTML = `<option value="ALL">${defaultLabel}</option>`;
+                categories.forEach(cat => {
+                    const opt = document.createElement('option');
+                    opt.value = cat;
+                    opt.textContent = cat;
+                    select.appendChild(opt);
+                });
+
+                if (categories.includes(currentVal)) {
+                    select.value = currentVal;
+                }
+            });
+        }
+
+        function updateGlobalFilter() {
+            const val = document.getElementById('global-category-filter').value;
+            document.getElementById('fc-category').value = val;
+            document.getElementById('quiz-category').value = val;
+            document.getElementById('sp-category').value = val;
+            renderDashboard();
+        }
+
+        /**
+         * 6. ダッシュボード描画
+         */
+        function renderDashboard() {
+            syncCategoryDropdowns();
+            const filterCat = document.getElementById('global-category-filter').value;
+            const targetWords = filterCat === 'ALL' ? appState.words : appState.words.filter(w => w.category === filterCat);
+
+            const total = targetWords.length;
+            const mastered = targetWords.filter(w => w.status === 'mastered').length;
+            const learning = targetWords.filter(w => w.status === 'learning').length;
+            const hard = targetWords.filter(w => w.status === 'hard').length;
+            const newCount = targetWords.filter(w => !w.status || w.status === 'new').length;
+
+            const masteredPct = total > 0 ? Math.round((mastered / total) * 100) : 0;
+            const accuracy = appState.stats.quizAnswered > 0 
+                ? Math.round((appState.stats.quizCorrect / appState.stats.quizAnswered) * 100) 
+                : '--';
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-mastered').textContent = mastered;
+            document.getElementById('stat-mastered-pct').textContent = masteredPct;
+            document.getElementById('stat-accuracy').textContent = accuracy;
+            document.getElementById('stat-streak').textContent = appState.stats.streak;
+
+            // プログレスバー更新
+            document.getElementById('count-mastered').textContent = mastered;
+            document.getElementById('count-learning').textContent = learning;
+            document.getElementById('count-hard').textContent = hard;
+            document.getElementById('count-new').textContent = newCount;
+
+            document.getElementById('bar-mastered').style.width = total > 0 ? `${(mastered / total) * 100}%` : '0%';
+            document.getElementById('bar-learning').style.width = total > 0 ? `${(learning / total) * 100}%` : '0%';
+            document.getElementById('bar-hard').style.width = total > 0 ? `${(hard / total) * 100}%` : '0%';
+
+            // カテゴリー別進捗カード
+            const catList = document.getElementById('category-progress-list');
+            catList.innerHTML = '';
+            const categories = getUniqueCategories();
+
+            categories.forEach(cat => {
+                const wordsInCat = appState.words.filter(w => w.category === cat);
+                const mCount = wordsInCat.filter(w => w.status === 'mastered').length;
+                const pct = wordsInCat.length > 0 ? Math.round((mCount / wordsInCat.length) * 100) : 0;
+
+                const div = document.createElement('div');
+                div.className = 'p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/60 dark:border-slate-700/60 cursor-pointer hover:border-primary-400 transition-colors';
+                div.onclick = () => {
+                    document.getElementById('fc-category').value = cat;
+                    switchTab('flashcard');
+                };
+                div.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-sm text-slate-800 dark:text-slate-200">${escapeHtml(cat)}</span>
+                        <span class="text-xs font-semibold text-primary-600 dark:text-primary-400">${mCount} / ${wordsInCat.length} 語 (${pct}%)</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                        <div class="bg-primary-500 h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                    </div>
+                `;
+                catList.appendChild(div);
+            });
+        }
+
+        /**
+         * 7. フラッシュカードモードロジック
+         */
+        function initFlashcards() {
+            const cat = document.getElementById('fc-category').value;
+            const statusFilter = document.getElementById('fc-status-filter').value;
+
+            fcDeck = appState.words.filter(w => {
+                const matchCat = cat === 'ALL' || w.category === cat;
+                let matchStatus = true;
+                if (statusFilter === 'WEAK') {
+                    matchStatus = w.status !== 'mastered';
+                } else if (statusFilter === 'MASTERED') {
+                    matchStatus = w.status === 'mastered';
+                }
+                return matchCat && matchStatus;
+            });
+
+            fcIndex = 0;
+            isCardFlipped = false;
+            renderFlashcard();
+        }
+
+        function shuffleFlashcards() {
+            for (let i = fcDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [fcDeck[i], fcDeck[j]] = [fcDeck[j], fcDeck[i]];
+            }
+            fcIndex = 0;
+            isCardFlipped = false;
+            renderFlashcard();
+            showToast('カードをシャッフルしました');
+        }
+
+        function renderFlashcard() {
+            const container = document.getElementById('fc-container');
+            const controls = document.getElementById('fc-controls');
+            const empty = document.getElementById('fc-empty');
+            const inner = document.getElementById('fc-inner');
+
+            if (fcDeck.length === 0) {
+                container.classList.add('hidden');
+                controls.classList.add('hidden');
+                empty.classList.remove('hidden');
+                document.getElementById('fc-counter').textContent = '0 / 0';
+                return;
+            }
+
+            container.classList.remove('hidden');
+            controls.classList.remove('hidden');
+            empty.classList.add('hidden');
+
+            // フリップリセット
+            isCardFlipped = false;
+            inner.classList.remove('rotate-y-180');
+
+            const wordObj = fcDeck[fcIndex];
+            document.getElementById('fc-counter').textContent = `${fcIndex + 1} / ${fcDeck.length}`;
+
+            // 表面データ
+            document.getElementById('fc-front-cat').textContent = wordObj.category;
+            document.getElementById('fc-pos').textContent = wordObj.pos;
+            document.getElementById('fc-word').textContent = wordObj.word;
+            document.getElementById('fc-phonetic').textContent = wordObj.phonetic || '';
+
+            const statusBadge = document.getElementById('fc-front-status');
+            const statusMap = {
+                new: { text: '未学習', cls: 'bg-slate-100 dark:bg-slate-700 text-slate-500' },
+                hard: { text: '苦手', cls: 'bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-300' },
+                learning: { text: '曖昧', cls: 'bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300' },
+                mastered: { text: '完璧', cls: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300' }
+            };
+            const st = statusMap[wordObj.status || 'new'];
+            statusBadge.textContent = st.text;
+            statusBadge.className = `px-2.5 py-1 rounded-full text-xs font-semibold ${st.cls}`;
+
+            // 裏面データ
+            document.getElementById('fc-back-word').textContent = wordObj.word;
+            document.getElementById('fc-back-pos').textContent = wordObj.pos;
+            document.getElementById('fc-meaning').textContent = wordObj.meaning;
+            document.getElementById('fc-example-en').textContent = wordObj.exampleEn || '例文は登録されていません。';
+            document.getElementById('fc-example-ja').textContent = wordObj.exampleJa || '';
+
+            // 自動音声再生
+            if (document.getElementById('fc-autoplay').checked && currentTab === 'flashcard') {
+                setTimeout(() => speakText(wordObj.word), 150);
+            }
+        }
+
+        function flipCard() {
+            if (fcDeck.length === 0) return;
+            isCardFlipped = !isCardFlipped;
+            const inner = document.getElementById('fc-inner');
+            if (isCardFlipped) {
+                inner.classList.add('rotate-y-180');
+            } else {
+                inner.classList.remove('rotate-y-180');
+            }
+        }
+
+        function nextCard() {
+            if (fcDeck.length === 0) return;
+            fcIndex = (fcIndex + 1) % fcDeck.length;
+            renderFlashcard();
+        }
+
+        function prevCard() {
+            if (fcDeck.length === 0) return;
+            fcIndex = (fcIndex - 1 + fcDeck.length) % fcDeck.length;
+            renderFlashcard();
+        }
+
+        function rateCard(status) {
+            if (fcDeck.length === 0) return;
+            const currentWord = fcDeck[fcIndex];
+            const target = appState.words.find(w => w.id === currentWord.id);
+            if (target) {
+                target.status = status;
+                currentWord.status = status;
+                recordStudyActivity();
+            }
+            const labels = { hard: '「苦手」にマークしました', learning: '「曖昧」にマークしました', mastered: '「完璧」にマークしました！' };
+            showToast(labels[status]);
+            nextCard();
+        }
+
+        function speakCurrentCardWord() {
+            if (fcDeck[fcIndex]) speakText(fcDeck[fcIndex].word);
+        }
+
+        function speakCurrentCardExample() {
+            if (fcDeck[fcIndex] && fcDeck[fcIndex].exampleEn) {
+                speakText(fcDeck[fcIndex].exampleEn);
+            }
+        }
+
+        /**
+         * 8. 4択クイズモードロジック
+         */
+        function resetQuizUI() {
+            document.getElementById('quiz-setup').classList.remove('hidden');
+            document.getElementById('quiz-play').classList.add('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+        }
+
+        function startQuiz() {
+            const cat = document.getElementById('quiz-category').value;
+            const direction = document.querySelector('input[name="quiz-direction"]:checked').value;
+            const count = parseInt(document.querySelector('input[name="quiz-count"]:checked').value, 10);
+
+            let pool = cat === 'ALL' ? [...appState.words] : appState.words.filter(w => w.category === cat);
+            if (pool.length < 4) {
+                showToast('クイズには最低4語以上の単語が必要です（全カテゴリー等を選択してください）', 'error');
+                return;
+            }
+
+            // シャッフルして問題数を抽出
+            pool.sort(() => Math.random() - 0.5);
+            const selected = pool.slice(0, Math.min(count, pool.length));
+
+            quizState = {
+                questions: selected,
+                currentIndex: 0,
+                score: 0,
+                direction: direction,
+                answered: false,
+                missedWords: []
+            };
+
+            document.getElementById('quiz-setup').classList.add('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+            document.getElementById('quiz-play').classList.remove('hidden');
+
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            quizState.answered = false;
+            const qWord = quizState.questions[quizState.currentIndex];
+            const total = quizState.questions.length;
+
+            document.getElementById('quiz-progress-text').textContent = `第 ${quizState.currentIndex + 1} / ${total} 問`;
+            document.getElementById('quiz-current-score').textContent = quizState.score;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+
+            const isEnToJa = quizState.direction === 'en-to-ja';
+            document.getElementById('quiz-q-badge').textContent = `${qWord.category} ・ ${qWord.pos}`;
+            document.getElementById('quiz-question').textContent = isEnToJa ? qWord.word : qWord.meaning;
+            
+            const audioWrap = document.getElementById('quiz-audio-wrap');
+            if (isEnToJa) {
+                audioWrap.classList.remove('hidden');
+                setTimeout(() => speakText(qWord.word), 150);
+            } else {
+                audioWrap.classList.add('hidden');
+            }
+
+            // ダミー選択肢を3つ生成（全単語プールから重複なく抽出）
+            const distractors = appState.words
+                .filter(w => w.id !== qWord.id)
+                .sort(() => Math.random() - 0.5)
+                .slice(0, 3);
+
+            const choices = [qWord, ...distractors].sort(() => Math.random() - 0.5);
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+
+            choices.forEach((choice, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-opt-btn w-full text-left p-4 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 border-2 border-slate-200 dark:border-slate-700 font-semibold text-sm sm:text-base transition-all flex items-center gap-3';
+                btn.dataset.id = choice.id;
+                btn.innerHTML = `
+                    <span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 flex items-center justify-center text-xs font-bold shrink-0">${idx + 1}</span>
+                    <span class="flex-1">${escapeHtml(isEnToJa ? choice.meaning : choice.word)}</span>
+                `;
+                btn.onclick = () => selectQuizAnswer(choice.id, btn);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function selectQuizAnswer(selectedId, clickedBtn) {
+            if (quizState.answered) return;
+            quizState.answered = true;
+
+            const qWord = quizState.questions[quizState.currentIndex];
+            const isCorrect = selectedId === qWord.id;
+
+            appState.stats.quizAnswered += 1;
+            if (isCorrect) {
+                quizState.score += 1;
+                appState.stats.quizCorrect += 1;
+                // 未学習または苦手ならステータスを一段階アップ
+                const target = appState.words.find(w => w.id === qWord.id);
+                if (target && (!target.status || target.status === 'new')) {
+                    target.status = 'learning';
+                }
+            } else {
+                quizState.missedWords.push(qWord);
+                const target = appState.words.find(w => w.id === qWord.id);
+                if (target && target.status !== 'mastered') {
+                    target.status = 'hard';
+                }
+            }
+            recordStudyActivity();
+
+            // ボタンのスタイル更新
+            document.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+                btn.disabled = true;
+                if (btn.dataset.id === qWord.id) {
+                    btn.className = 'quiz-opt-btn w-full text-left p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border-2 border-emerald-500 text-emerald-800 dark:text-emerald-200 font-bold text-sm sm:text-base flex items-center gap-3';
+                } else if (btn === clickedBtn && !isCorrect) {
+                    btn.className = 'quiz-opt-btn w-full text-left p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border-2 border-rose-500 text-rose-800 dark:text-rose-200 font-bold text-sm sm:text-base flex items-center gap-3';
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            document.getElementById('quiz-current-score').textContent = quizState.score;
+
+            // フィードバック表示
+            const fbBox = document.getElementById('quiz-feedback');
+            const fbTitle = document.getElementById('quiz-feedback-title');
+            fbTitle.innerHTML = isCorrect 
+                ? '<span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check mr-1.5"></i>正解！</span>' 
+                : `<span class="text-rose-600 dark:text-rose-400"><i class="fa-solid fa-circle-xmark mr-1.5"></i>不正解（正解: ${escapeHtml(qWord.word)} / ${escapeHtml(qWord.meaning)}）</span>`;
+            
+            document.getElementById('quiz-feedback-en').textContent = qWord.exampleEn || '';
+            document.getElementById('quiz-feedback-ja').textContent = qWord.exampleJa || '';
+            fbBox.classList.remove('hidden');
+
+            if (quizState.direction === 'ja-to-en') {
+                speakText(qWord.word);
+            }
+        }
+
+        function nextQuizQuestion() {
+            quizState.currentIndex += 1;
+            if (quizState.currentIndex < quizState.questions.length) {
+                renderQuizQuestion();
+            } else {
+                showQuizResult();
+            }
+        }
+
+        function abortQuiz() {
+            resetQuizUI();
+        }
+
+        function showQuizResult() {
+            document.getElementById('quiz-play').classList.add('hidden');
+            document.getElementById('quiz-result').classList.remove('hidden');
+
+            const total = quizState.questions.length;
+            const score = quizState.score;
+            const pct = Math.round((score / total) * 100);
+
+            document.getElementById('quiz-final-score').textContent = score;
+            document.getElementById('quiz-final-total').textContent = total;
+
+            let comment = 'ナイスチャレンジ！間違えた単語を復習しましょう。';
+            if (pct === 100) comment = 'パーフェクト！完璧にマスターしています！';
+            else if (pct >= 80) comment = '素晴らしい成績です！あと少しで完璧です！';
+            document.getElementById('quiz-final-comment').textContent = comment;
+
+            const missedContainer = document.getElementById('quiz-missed-list');
+            missedContainer.innerHTML = '';
+            if (quizState.missedWords.length > 0) {
+                missedContainer.innerHTML = '<div class="text-xs font-bold text-slate-400 mb-2">今回間違えた単語（復習用）</div>';
+                quizState.missedWords.forEach(w => {
+                    const item = document.createElement('div');
+                    item.className = 'flex items-center justify-between p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 text-xs';
+                    item.innerHTML = `
+                        <div>
+                            <span class="font-bold text-slate-800 dark:text-slate-200 text-sm">${escapeHtml(w.word)}</span>
+                            <span class="text-slate-500 ml-2">${escapeHtml(w.meaning)}</span>
+                        </div>
+                        <button onclick="speakText('${escapeAttr(w.word)}')" class="p-2 text-primary-600 hover:bg-white dark:hover:bg-slate-800 rounded-lg">
+                            <i class="fa-solid fa-volume-high"></i>
+                        </button>
+                    `;
+                    missedContainer.appendChild(item);
+                });
+            }
+        }
+
+        function speakQuizQuestion() {
+            const qWord = quizState.questions[quizState.currentIndex];
+            if (qWord) speakText(qWord.word);
+        }
+
+        function speakQuizExample() {
+            const qWord = quizState.questions[quizState.currentIndex];
+            if (qWord && qWord.exampleEn) speakText(qWord.exampleEn);
+        }
+
+        /**
+         * 9. スペリング・リスニングモードロジック
+         */
+        function initSpelling() {
+            const cat = document.getElementById('sp-category').value;
+            spDeck = cat === 'ALL' ? [...appState.words] : appState.words.filter(w => w.category === cat);
+            spDeck.sort(() => Math.random() - 0.5);
+            spIndex = 0;
+            renderSpellingCard();
+        }
+
+        function renderSpellingCard() {
+            if (spDeck.length === 0) return;
+            spAnswered = false;
+            const wordObj = spDeck[spIndex];
+            const mode = document.getElementById('sp-mode').value;
+
+            document.getElementById('sp-counter').textContent = `${spIndex + 1} / ${spDeck.length}`;
+            document.getElementById('sp-pos').textContent = `${wordObj.category} ・ ${wordObj.pos}`;
+            
+            const meaningBox = document.getElementById('sp-meaning-box');
+            if (mode === 'dictation') {
+                meaningBox.classList.add('hidden');
+            } else {
+                meaningBox.classList.remove('hidden');
+                document.getElementById('sp-meaning').textContent = wordObj.meaning;
+            }
+
+            const input = document.getElementById('sp-input');
+            input.value = '';
+            input.disabled = false;
+            input.className = 'w-full text-center text-xl sm:text-2xl font-bold tracking-wider py-3.5 px-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 focus:border-amber-500 outline-none transition-colors';
+            
+            document.getElementById('sp-length-hint').textContent = `文字数: ${wordObj.word.length}文字`;
+            document.getElementById('sp-hint-display').classList.add('hidden');
+            document.getElementById('sp-submit-btn').classList.remove('hidden');
+            document.getElementById('sp-feedback').classList.add('hidden');
+
+            if (currentTab === 'spelling') {
+                setTimeout(() => {
+                    speakText(wordObj.word);
+                    input.focus();
+                }, 150);
+            }
+        }
+
+        function showSpellingHint() {
+            const wordObj = spDeck[spIndex];
+            if (!wordObj) return;
+            const w = wordObj.word;
+            // 最初の文字と最後の文字だけ表示し、中間をアンダースコアにする
+            const masked = w.split('').map((ch, i) => {
+                if (ch === ' ' || ch === '-') return ch;
+                if (i === 0 || (w.length > 4 && i === w.length - 1)) return ch;
+                return '_';
+            }).join(' ');
+            const hintEl = document.getElementById('sp-hint-display');
+            hintEl.textContent = masked;
+            hintEl.classList.remove('hidden');
+        }
+
+        function checkSpelling(e) {
+            e.preventDefault();
+            if (spAnswered || spDeck.length === 0) return;
+
+            const input = document.getElementById('sp-input');
+            const userAns = input.value.trim();
+            if (!userAns) return;
+
+            spAnswered = true;
+            input.disabled = true;
+
+            const wordObj = spDeck[spIndex];
+            const isCorrect = userAns.toLowerCase() === wordObj.word.toLowerCase();
+
+            appState.stats.quizAnswered += 1;
+            const target = appState.words.find(w => w.id === wordObj.id);
+
+            if (isCorrect) {
+                appState.stats.quizCorrect += 1;
+                input.classList.add('border-emerald-500', 'text-emerald-600', 'dark:text-emerald-400');
+                if (target && target.status !== 'mastered') {
+                    target.status = target.status === 'learning' ? 'mastered' : 'learning';
+                }
+            } else {
+                input.classList.add('border-rose-500', 'text-rose-600', 'dark:text-rose-400');
+                if (target && target.status !== 'mastered') {
+                    target.status = 'hard';
+                }
+            }
+            recordStudyActivity();
+
+            document.getElementById('sp-submit-btn').classList.add('hidden');
+            const fb = document.getElementById('sp-feedback');
+            fb.className = `p-5 rounded-2xl border space-y-3 animate-fade-in ${isCorrect ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'}`;
+            
+            document.getElementById('sp-result-badge').innerHTML = isCorrect
+                ? '<span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check mr-1"></i>正解！素晴らしいスペリングです</span>'
+                : '<span class="text-rose-600 dark:text-rose-400"><i class="fa-solid fa-circle-xmark mr-1"></i>惜しい！スペルを確認しましょう</span>';
+            
+            document.getElementById('sp-phonetic').textContent = wordObj.phonetic || '';
+            document.getElementById('sp-correct-answer').textContent = wordObj.word;
+            document.getElementById('sp-correct-meaning').textContent = wordObj.meaning;
+            document.getElementById('sp-example-en').textContent = wordObj.exampleEn || '';
+            document.getElementById('sp-example-ja').textContent = wordObj.exampleJa || '';
+            fb.classList.remove('hidden');
+
+            speakText(wordObj.word);
+        }
+
+        function nextSpellingCard() {
+            spIndex = (spIndex + 1) % spDeck.length;
+            renderSpellingCard();
+        }
+
+        function speakSpellingWord(rate) {
+            if (spDeck[spIndex]) {
+                speakText(spDeck[spIndex].word, rate);
+            }
+        }
+
+        /**
+         * 10. 単語帳管理（追加・編集・削除・一覧表示）
+         */
+        function renderWordList() {
+            syncCategoryDropdowns();
+            const query = document.getElementById('manage-search').value.toLowerCase().trim();
+            const catFilter = document.getElementById('manage-cat-filter').value;
+            const statusFilter = document.getElementById('manage-status-filter').value;
+
+            const filtered = appState.words.filter(w => {
+                const matchQuery = !query || 
+                    w.word.toLowerCase().includes(query) || 
+                    w.meaning.toLowerCase().includes(query) || 
+                    (w.exampleEn && w.exampleEn.toLowerCase().includes(query));
+                const matchCat = catFilter === 'ALL' || w.category === catFilter;
+                const st = w.status || 'new';
+                const matchStatus = statusFilter === 'ALL' || st === statusFilter;
+                return matchQuery && matchCat && matchStatus;
+            });
+
+            document.getElementById('manage-count').textContent = filtered.length;
+            const listEl = document.getElementById('manage-word-list');
+            listEl.innerHTML = '';
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '<div class="p-10 text-center text-sm text-slate-400">条件に一致する単語が見つかりません。</div>';
+                return;
+            }
+
+            const statusBadges = {
+                new: '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-500">未学習</span>',
+                hard: '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-300">苦手</span>',
+                learning: '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300">曖昧</span>',
+                mastered: '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300">完璧</span>'
+            };
+
+            filtered.forEach(w => {
+                const row = document.createElement('div');
+                row.className = 'p-4 sm:px-6 hover:bg-slate-50/80 dark:hover:bg-slate-700/30 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+                row.innerHTML = `
+                    <div class="space-y-1 flex-1 min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="speakText('${escapeAttr(w.word)}')" class="w-7 h-7 rounded-full bg-primary-50 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 hover:bg-primary-100 flex items-center justify-center shrink-0 transition-colors" title="発音再生">
+                                <i class="fa-solid fa-volume-high text-xs"></i>
+                            </button>
+                            <span class="font-bold text-base sm:text-lg text-slate-900 dark:text-white">${escapeHtml(w.word)}</span>
+                            <span class="text-xs font-mono text-slate-400">${escapeHtml(w.phonetic || '')}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${escapeHtml(w.pos)}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300">${escapeHtml(w.category)}</span>
+                            ${statusBadges[w.status || 'new']}
+                        </div>
+                        <p class="text-sm font-medium text-slate-700 dark:text-slate-200 pl-9">${escapeHtml(w.meaning)}</p>
+                        ${w.exampleEn ? `<p class="text-xs text-slate-400 pl-9 truncate">${escapeHtml(w.exampleEn)}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                        <button onclick="openWordModal('${w.id}')" class="p-2 rounded-lg text-slate-500 hover:text-primary-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors" title="編集">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button onclick="deleteWord('${w.id}')" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" title="削除">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        function openWordModal(wordId = null) {
+            const modal = document.getElementById('word-modal');
+            const form = document.getElementById('word-form');
+            form.reset();
+
+            if (wordId) {
+                const w = appState.words.find(item => item.id === wordId);
+                if (!w) return;
+                document.getElementById('word-modal-title').textContent = '単語を編集';
+                document.getElementById('edit-word-id').value = w.id;
+                document.getElementById('input-word').value = w.word;
+                document.getElementById('input-phonetic').value = w.phonetic || '';
+                document.getElementById('input-pos').value = w.pos || '名詞';
+                document.getElementById('input-category').value = w.category;
+                document.getElementById('input-meaning').value = w.meaning;
+                document.getElementById('input-example-en').value = w.exampleEn || '';
+                document.getElementById('input-example-ja').value = w.exampleJa || '';
+            } else {
+                document.getElementById('word-modal-title').textContent = '新しい単語を追加';
+                document.getElementById('edit-word-id').value = '';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeWordModal() {
+            document.getElementById('word-modal').classList.add('hidden');
+        }
+
+        function saveWord(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-word-id').value;
+            const wordData = {
+                word: document.getElementById('input-word').value.trim(),
+                phonetic: document.getElementById('input-phonetic').value.trim(),
+                pos: document.getElementById('input-pos').value,
+                category: document.getElementById('input-category').value.trim() || 'その他',
+                meaning: document.getElementById('input-meaning').value.trim(),
+                exampleEn: document.getElementById('input-example-en').value.trim(),
+                exampleJa: document.getElementById('input-example-ja').value.trim()
+            };
+
+            if (id) {
+                const idx = appState.words.findIndex(w => w.id === id);
+                if (idx !== -1) {
+                    appState.words[idx] = { ...appState.words[idx], ...wordData };
+                    showToast('単語を更新しました');
+                }
+            } else {
+                const newWord = {
+                    id: 'w_' + Date.now(),
+                    ...wordData,
+                    status: 'new'
+                };
+                appState.words.unshift(newWord);
+                showToast('新しい単語を追加しました');
+            }
+
+            saveAppState();
+            closeWordModal();
+            renderWordList();
+            renderDashboard();
+        }
+
+        function deleteWord(wordId) {
+            appState.words = appState.words.filter(w => w.id !== wordId);
+            saveAppState();
+            renderWordList();
+            renderDashboard();
+            showToast('単語を削除しました');
+        }
+
+        /**
+         * 11. インポート / エクスポート / リセット機能
+         */
+        function openImportExportModal() {
+            const resetBtn = document.getElementById('btn-reset-confirm');
+            resetBtn.textContent = '初期データに戻す';
+            resetBtn.dataset.confirmed = 'false';
+            document.getElementById('io-modal').classList.remove('hidden');
+        }
+
+        function closeImportExportModal() {
+            document.getElementById('io-modal').classList.add('hidden');
+        }
+
+        function exportData(format) {
+            let content = '';
+            let mimeType = '';
+            let filename = `lexiflow_vocabulary_${new Date().toISOString().split('T')[0]}`;
+
+            if (format === 'json') {
+                content = JSON.stringify(appState.words, null, 2);
+                mimeType = 'application/json';
+                filename += '.json';
+            } else {
+                // CSV出力 (BOM付きUTF-8でExcel文字化け防止)
+                const headers = ['word', 'phonetic', 'pos', 'meaning', 'category', 'exampleEn', 'exampleJa', 'status'];
+                const rows = appState.words.map(w => headers.map(h => `"${String(w[h] || '').replace(/"/g, '""')}"`).join(','));
+                content = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+                mimeType = 'text/csv;charset=utf-8;';
+                filename += '.csv';
+            }
+
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`${format.toUpperCase()}ファイルをダウンロードしました`);
+        }
+
+        function handleFileImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const text = event.target.result;
+                    let importedWords = [];
+
+                    if (file.name.endsWith('.json')) {
+                        const parsed = JSON.parse(text);
+                        if (!Array.isArray(parsed)) throw new Error('JSONは配列形式である必要があります');
+                        importedWords = parsed;
+                    } else if (file.name.endsWith('.csv')) {
+                        importedWords = parseCSV(text);
+                    }
+
+                    let addedCount = 0;
+                    importedWords.forEach((item, idx) => {
+                        if (item.word && item.meaning) {
+                            appState.words.unshift({
+                                id: 'imp_' + Date.now() + '_' + idx,
+                                word: String(item.word).trim(),
+                                phonetic: String(item.phonetic || '').trim(),
+                                pos: String(item.pos || '名詞').trim(),
+                                meaning: String(item.meaning).trim(),
+                                category: String(item.category || 'インポート').trim(),
+                                exampleEn: String(item.exampleEn || '').trim(),
+                                exampleJa: String(item.exampleJa || '').trim(),
+                                status: ['new', 'hard', 'learning', 'mastered'].includes(item.status) ? item.status : 'new'
+                            });
+                            addedCount++;
+                        }
+                    });
+
+                    if (addedCount > 0) {
+                        saveAppState();
+                        renderWordList();
+                        renderDashboard();
+                        closeImportExportModal();
+                        showToast(`${addedCount}語の単語をインポートしました！`);
+                    } else {
+                        showToast('有効な単語データが見つかりませんでした', 'error');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('ファイルの読み込みに失敗しました: ' + err.message, 'error');
+                }
+                e.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function parseCSV(csvText) {
+            const lines = csvText.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+            if (lines.length < 2) return [];
+            const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+            const result = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                // ダブルクォート内のカンマを考慮した簡易CSVパース
+                const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lines[i].split(',');
+                const obj = {};
+                headers.forEach((h, idx) => {
+                    let val = cols[idx] || '';
+                    val = val.replace(/^"|"$/g, '').replace(/""/g, '"').trim();
+                    obj[h] = val;
+                });
+                result.push(obj);
+            }
+            return result;
+        }
+
+        // confirm()禁止ルールに基づき、2段階クリックボタンで安全にリセット
+        function handleResetClick() {
+            const btn = document.getElementById('btn-reset-confirm');
+            if (btn.dataset.confirmed !== 'true') {
+                btn.dataset.confirmed = 'true';
+                btn.textContent = '本当にリセットする (再クリック)';
+                btn.classList.add('ring-2', 'ring-rose-400');
+                clearTimeout(resetConfirmTimer);
+                resetConfirmTimer = setTimeout(() => {
+                    btn.dataset.confirmed = 'false';
+                    btn.textContent = '初期データに戻す';
+                    btn.classList.remove('ring-2', 'ring-rose-400');
+                }, 4000);
+            } else {
+                appState.words = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+                appState.stats = {
+                    quizAnswered: 0,
+                    quizCorrect: 0,
+                    streak: 1,
+                    lastStudyDate: new Date().toISOString().split('T')[0]
+                };
+                saveAppState();
+                closeImportExportModal();
+                renderWordList();
+                renderDashboard();
+                showToast('初期データにリセットしました');
+            }
+        }
+
+        /**
+         * 12. キーボードショートカット (フラッシュカード用)
+         */
+        document.addEventListener('keydown', (e) => {
+            // モーダルが開いている時や入力フォームフォーカス時は無効化
+            if (!document.getElementById('word-modal').classList.contains('hidden')) return;
+            if (!document.getElementById('io-modal').classList.contains('hidden')) return;
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+            if (currentTab === 'flashcard') {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    flipCard();
+                } else if (e.code === 'ArrowRight') {
+                    e.preventDefault();
+                    nextCard();
+                } else if (e.code === 'ArrowLeft') {
+                    e.preventDefault();
+                    prevCard();
+                } else if (e.key === '1') {
+                    rateCard('hard');
+                } else if (e.key === '2') {
+                    rateCard('learning');
+                } else if (e.key === '3') {
+                    rateCard('mastered');
+                } else if (e.key.toLowerCase() === 'a') {
+                    speakCurrentCardWord();
+                }
+            }
+        });
+
+        /**
+         * 13. ユーティリティ関数 (トースト通知・HTMLエスケープ)
+         */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' 
+                ? 'bg-rose-600 text-white' 
+                : 'bg-slate-900 dark:bg-slate-700 text-white';
+            const icon = type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check text-emerald-400';
+
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 animate-fade-in pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function escapeAttr(str) {
+            return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+
+        // アプリ起動時のエントリーポイント
+        window.addEventListener('DOMContentLoaded', () => {
+            loadAppState();
+            applyTheme();
+            // Web Speech APIのボイスリストを事前ロード
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+            switchTab('dashboard');
+        });
+    </script>
+</body>
+</html>
